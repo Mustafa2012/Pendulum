@@ -5,76 +5,101 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Double Pendulum Simulation</title>
   <link rel="stylesheet" href="style.css" />
+  <!-- Orbitron font for a technical, futuristic look -->
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <canvas id="canvas" width="900" height="650"></canvas>
+  <h1 class="title">Double Pendulum Simulation</h1>
+  <!-- Increased canvas size for better visibility -->
+  <canvas id="canvas" width="1200" height="800"></canvas>
 
   <div class="controls" id="controls">
-    <button id="controlsToggle" aria-label="Toggle controls">☰</button>
+  <button id="controlsToggle" aria-label="Toggle controls">☰</button>
+    <!-- quick section boxes removed per user request -->
+    <div class="featureboxes" id="featureboxes" aria-label="Quick feature toggles">
+      <button class="featurebox" data-feature="gravity" title="Gravity">Gravity</button>
+      <button class="featurebox" data-feature="speed" title="Speed">Speed</button>
+      <button class="featurebox" data-feature="r1" title="Length r1">Length 1</button>
+      <button class="featurebox" data-feature="r2" title="Length r2">Length 2</button>
+      <button class="featurebox" data-feature="m1" title="Mass m1">Mass 1</button>
+      <button class="featurebox" data-feature="m2" title="Mass m2">Mass 2</button>
+      <button class="featurebox" data-feature="damping" title="Damping">Damping</button>
+      <button class="featurebox" data-feature="trailLen" title="Trail length">Trail</button>
+    </div>
     <div class="row">
-      <button id="toggle">⏸ Pause</button>
-      <button id="step">⏭ Step</button>
-      <button id="reset">🔁 Reset</button>
+      <button id="toggle">Pause</button>
+      <button id="step">Step</button>
+      <button id="reset">Reset</button>
     </div>
 
-    <div class="row">
-      <label>Gravity <input type="range" id="gravity" min="0.1" max="3" step="0.1" value="1"></label>
-      <label>Speed <input type="range" id="speed" min="0.1" max="4" step="0.1" value="1"></label>
+    <div class="section" data-section="physics">
+      <div class="row">
+        <div class="control-item" data-feature="gravity"><label>Gravity <input type="range" id="gravity" min="0.1" max="3" step="0.1" value="1"></label></div>
+        <div class="control-item" data-feature="speed"><label>Speed <input type="range" id="speed" min="0.1" max="4" step="0.1" value="1"></label></div>
+      </div>
     </div>
 
-    <div class="row">
-      <label>r₁ <input type="range" id="r1" min="20" max="300" step="1" value="150"></label>
-      <label>r₂ <input type="range" id="r2" min="20" max="300" step="1" value="150"></label>
+    <div class="section" data-section="pendulum">
+      <div class="row">
+        <div class="control-item" data-feature="r1"><label>r₁ <input type="range" id="r1" min="20" max="300" step="1" value="150"></label></div>
+        <div class="control-item" data-feature="r2"><label>r₂ <input type="range" id="r2" min="20" max="300" step="1" value="150"></label></div>
+      </div>
+
+      <div class="row">
+        <div class="control-item" data-feature="m1"><label>m₁ <input type="range" id="m1" min="2" max="40" step="1" value="10"></label></div>
+        <div class="control-item" data-feature="m2"><label>m₂ <input type="range" id="m2" min="2" max="40" step="1" value="10"></label></div>
+      </div>
     </div>
 
-    <div class="row">
-      <label>m₁ <input type="range" id="m1" min="2" max="40" step="1" value="10"></label>
-      <label>m₂ <input type="range" id="m2" min="2" max="40" step="1" value="10"></label>
+    <div class="section" data-section="physics">
+      <div class="row">
+        <div class="control-item" data-feature="damping"><label>Damping <input type="range" id="damping" min="0.990" max="0.9999" step="0.0001" value="0.999"></label></div>
+        <div class="control-item" data-feature="trailLen"><label>Trail <input type="range" id="trailLen" min="10" max="1000" step="1" value="150"></label></div>
+      </div>
+
+      <div class="row damping-row">
+        <button id="dampingToggle" class="toggle on" aria-pressed="true">Damping: On</button>
+        <label>Damping mode
+          <select id="dampingMode">
+            <option value="global">Global</option>
+            <option value="per-bob">Per-bob</option>
+            <option value="exponential">Exponential</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row per-bob" id="perBobControls" style="display:none;">
+        <label>Bob1 damping <input type="range" id="damping1" min="0.90" max="0.9999" step="0.0001" value="0.999"></label>
+        <label>Bob2 damping <input type="range" id="damping2" min="0.90" max="0.9999" step="0.0001" value="0.999"></label>
+      </div>
     </div>
 
-    <div class="row">
-      <label>Damping <input type="range" id="damping" min="0.990" max="0.9999" step="0.0001" value="0.999"></label>
-      <label>Trail <input type="range" id="trailLen" min="10" max="1000" step="1" value="150"></label>
+    <div class="section" data-section="trail">
+      <div class="row">
+        <label>Trail color <input type="color" id="trailColor" value="#00ffff"></label>
+        <label>Bob1 color <input type="color" id="bob1Color" value="#00ffff"></label>
+        <label>Bob2 color <input type="color" id="bob2Color" value="#00ffff"></label>
+      </div>
+
+      <div class="row">
+        <label>Trail mode
+          <select id="trailMode">
+            <option value="fade">Fade</option>
+            <option value="solid">Solid</option>
+            <option value="rainbow">Rainbow</option>
+          </select>
+        </label>
+      </div>
     </div>
 
-    <div class="row damping-row">
-      <label><input type="checkbox" id="dampingEnabled" checked> Enable damping</label>
-      <label>Damping mode
-        <select id="dampingMode">
-          <option value="global">Global</option>
-          <option value="per-bob">Per-bob</option>
-          <option value="exponential">Exponential</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="row per-bob" id="perBobControls" style="display:none;">
-      <label>Bob1 damping <input type="range" id="damping1" min="0.90" max="0.9999" step="0.0001" value="0.999"></label>
-      <label>Bob2 damping <input type="range" id="damping2" min="0.90" max="0.9999" step="0.0001" value="0.999"></label>
-    </div>
-
-    <div class="row">
-      <label>Trail color <input type="color" id="trailColor" value="#00ffff"></label>
-      <label>Bob1 color <input type="color" id="bob1Color" value="#00ffff"></label>
-      <label>Bob2 color <input type="color" id="bob2Color" value="#00ffff"></label>
-    </div>
-
-    <div class="row">
-      <label>Trail mode
-        <select id="trailMode">
-          <option value="fade">Fade</option>
-          <option value="solid">Solid</option>
-          <option value="rainbow">Rainbow</option>
-        </select>
-      </label>
-    </div>
-
-    <div class="row presets">
-      <label>Preset
-        <select id="presetSelect"></select>
-      </label>
-      <button id="savePreset">💾 Save</button>
-      <button id="deletePreset">🗑️ Delete</button>
+    <div class="section" data-section="presets">
+      <div class="row presets">
+        <label>Preset
+          <select id="presetSelect"></select>
+        </label>
+        <button id="savePreset">Save</button>
+        <button id="deletePreset">Delete</button>
+      </div>
     </div>
   </div>
 

@@ -24,7 +24,7 @@ const savePresetBtn = document.getElementById('savePreset');
 const deletePresetBtn = document.getElementById('deletePreset');
 const controlsEl = document.getElementById('controls');
 const controlsToggle = document.getElementById('controlsToggle');
-const dampingEnabledCheckbox = document.getElementById('dampingEnabled');
+const dampingToggle = document.getElementById('dampingToggle');
 const dampingModeSelect = document.getElementById('dampingMode');
 const damping1Slider = document.getElementById('damping1');
 const damping2Slider = document.getElementById('damping2');
@@ -53,12 +53,16 @@ let bob1Color = bob1ColorInput?.value ?? '#00ffff';
 let bob2Color = bob2ColorInput?.value ?? '#00ffff';
 let trailMode = trailModeSelect?.value ?? 'fade';
 
+// damping enabled state (controlled by toggle button)
+let dampingEnabled = true;
+
 let lastTime = performance.now();
 
 // Dragging
 let dragging = false;
 let draggingBob = null; // 1 or 2
 let recentAngles = []; // {angle, t}
+let wasRunningDuringDrag = false;
 
 // Presets storage key
 const PRESET_KEY = 'double-pendulum-presets-v1';
@@ -115,7 +119,6 @@ function stepPhysics(dt) {
 
   // Damping
   // Apply damping according to selected mode and enabled toggle
-  const dampingEnabled = dampingEnabledCheckbox ? dampingEnabledCheckbox.checked : true;
   const mode = dampingModeSelect ? dampingModeSelect.value : 'global';
   if (dampingEnabled) {
     if (mode === 'global') {
@@ -262,7 +265,8 @@ function hexToRgb(hex) {
 // --- Controls ---
 if (toggleBtn) toggleBtn.addEventListener('click', () => {
   running = !running;
-  toggleBtn.textContent = running ? "⏸️ Pause" : "▶️ Play";
+  // Use plain text labels only (no emoji)
+  toggleBtn.textContent = running ? "Pause" : "Play";
 });
 
 if (stepBtn) stepBtn.addEventListener('click', () => {
@@ -320,6 +324,9 @@ canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture(e.pointerId);
     // push initial angle
     recordPointerAngle(px, py);
+    // pause simulation while user is dragging to avoid physics fighting the direct angle set
+    wasRunningDuringDrag = running;
+    running = false;
   }
 });
 
@@ -354,15 +361,26 @@ canvas.addEventListener('pointerup', e => {
     const first = recentAngles[0];
     const last = recentAngles[recentAngles.length - 1];
     const dAngle = normalizeAngle(last.angle - first.angle);
-    const dt = (last.t - first.t) / 1000 || 0.001;
-    let a_v = dAngle / dt; // rad/s
-    // clamp release velocity to reasonable range
-    const MAX_RELEASE_V = 10;
-    a_v = Math.max(-MAX_RELEASE_V, Math.min(MAX_RELEASE_V, a_v));
-    if (draggingBob === 1) a1_v = a_v;
-    else if (draggingBob === 2) a2_v = a_v;
+    const dtMs = last.t - first.t;
+    // ignore very short drags/clicks to avoid huge spikes from noisy sampling
+    if (dtMs >= 40) {
+      const dt = dtMs / 1000;
+      let a_v = dAngle / dt; // rad/s (real seconds)
+      // clamp and convert to simulation seconds: sim_v = real_v / (timeScale * speedMultiplier)
+      const MAX_RELEASE_V = 12; // match physics cap
+      const scaled = a_v / (timeScale * speedMultiplier);
+      const a_v_sim = Math.max(-MAX_RELEASE_V, Math.min(MAX_RELEASE_V, scaled));
+      if (draggingBob === 1) a1_v = a_v_sim;
+      else if (draggingBob === 2) a2_v = a_v_sim;
+    } else {
+      // too short / click-like: don't add velocity
+      if (draggingBob === 1) a1_v = 0;
+      else if (draggingBob === 2) a2_v = 0;
+    }
   }
   dragging = false; draggingBob = null; recentAngles.length = 0;
+  // restore running state
+  running = wasRunningDuringDrag;
 });
 
 function recordRecent(angle) {
@@ -414,7 +432,12 @@ function ensureDefaultPresets() {
       Default: { r1:150,r2:150,m1:10,m2:10,g:1,damping:0.999,trailLen:150,trailColor:'#00ffff',bob1Color:'#00ffff',bob2Color:'#00ffff',trailMode:'fade' },
       Chaotic: { r1:160,r2:130,m1:12,m2:8,g:1.0,damping:0.998,trailLen:600,trailColor:'#ff77ff',bob1Color:'#ffcc00',bob2Color:'#00ffcc',trailMode:'rainbow' },
       LowGravity: { r1:150,r2:150,m1:10,m2:10,g:0.2,damping:0.999,trailLen:300,trailColor:'#88ffff',bob1Color:'#88ffff',bob2Color:'#88ff88',trailMode:'fade' },
-      Moon: { r1:150,r2:150,m1:10,m2:10,g:0.17,damping:0.999,trailLen:200,trailColor:'#ddddff',bob1Color:'#ffffff',bob2Color:'#ccccff',trailMode:'fade' }
+      Moon: { r1:150,r2:150,m1:10,m2:10,g:0.17,damping:0.999,trailLen:200,trailColor:'#ddddff',bob1Color:'#ffffff',bob2Color:'#ccccff',trailMode:'fade' },
+      HighEnergy: { r1:140,r2:200,m1:8,m2:14,g:1.2,damping:0.996,trailLen:800,trailColor:'#ff4444',bob1Color:'#ff8888',bob2Color:'#ff4444',trailMode:'rainbow' },
+      WideLengths: { r1:220,r2:220,m1:10,m2:10,g:1.0,damping:0.998,trailLen:400,trailColor:'#88ddff',bob1Color:'#88ddff',bob2Color:'#88ffcc',trailMode:'fade' },
+      Asymmetric: { r1:180,r2:120,m1:18,m2:6,g:1.0,damping:0.995,trailLen:500,trailColor:'#cc88ff',bob1Color:'#ffcc88',bob2Color:'#88ccff',trailMode:'fade' },
+      SlowDamped: { r1:150,r2:150,m1:10,m2:10,g:0.8,damping:0.9996,trailLen:200,trailColor:'#aaffcc',bob1Color:'#aaffcc',bob2Color:'#ccffea',trailMode:'fade' },
+      Lissajous: { r1:160,r2:160,m1:12,m2:12,g:0.6,damping:0.999,trailLen:1000,trailColor:'#ffff77',bob1Color:'#ffff77',bob2Color:'#ff77ff',trailMode:'solid' }
     };
     savePresets(presets);
   }
@@ -439,16 +462,12 @@ function applyPresetByName(name) {
   m1 = parseFloat(p.m1); m2 = parseFloat(p.m2);
   g = parseFloat(p.g); damping = parseFloat(p.damping);
   maxTrailLength = parseInt(p.trailLen,10) || maxTrailLength;
-  trailColor = p.trailColor || trailColor;
-  bob1Color = p.bob1Color || bob1Color;
-  bob2Color = p.bob2Color || bob2Color;
   trailMode = p.trailMode || trailMode;
   // update UI controls
   r1Slider.value = r1; r2Slider.value = r2;
   m1Slider.value = m1; m2Slider.value = m2;
   gravitySlider.value = g; dampingSlider.value = damping;
   trailLenSlider.value = maxTrailLength;
-  trailColorInput.value = trailColor; bob1ColorInput.value = bob1Color; bob2ColorInput.value = bob2Color;
   trailModeSelect.value = trailMode;
   // reset motion a bit
   a1_v = 0; a2_v = 0; trail.length = 0;
@@ -496,6 +515,94 @@ if (controlsToggle && controlsEl) {
   });
 }
 
+// Sections: show/hide named sections. We default to showing 'pendulum'.
+const sectionEls = document.querySelectorAll('.section');
+function showSection(name) {
+  sectionEls.forEach(s => {
+    if (s.dataset.section === name) s.removeAttribute('hidden');
+    else s.setAttribute('hidden', '');
+  });
+}
+
+// show pendulum section by default
+if (document.querySelector('.section[data-section="pendulum"]')) showSection('pendulum');
+// Also show presets section so the preset dropdown is visible by default
+const presetsSection = document.querySelector('.section[data-section="presets"]');
+if (presetsSection) presetsSection.removeAttribute('hidden');
+
+// Feature boxes: each small box toggles visibility of a specific control (slider/input)
+const featureBoxes = document.querySelectorAll('.featurebox');
+const controlItems = document.querySelectorAll('.control-item');
+// We'll move the real control element into a small popup inserted directly under the clicked button.
+const originalPositions = new Map(); // feature -> {parent, nextSibling}
+
+function closeAllPopups() {
+  // find any existing popups and restore moved controls
+  document.querySelectorAll('.feature-popup').forEach(popup => {
+    const moved = popup.querySelector('.control-item');
+    if (moved && moved.dataset.feature) {
+      const key = moved.dataset.feature;
+      const info = originalPositions.get(key);
+      if (info && info.parent) {
+        // restore to original location
+        info.parent.insertBefore(moved, info.nextSibling);
+        // hide the control again after restoring it to the section
+        moved.setAttribute('hidden', '');
+      }
+    }
+    popup.remove();
+  });
+  // reset button active state
+  featureBoxes.forEach(btn => {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  });
+}
+
+featureBoxes.forEach(btn => {
+  btn.setAttribute('aria-pressed', 'false');
+  btn.addEventListener('click', () => {
+    const feature = btn.dataset.feature;
+
+    // if there's already a popup directly after this button for this feature, close it
+    const next = btn.nextElementSibling;
+    if (next && next.classList.contains('feature-popup') && next.dataset.feature === feature) {
+      closeAllPopups();
+      return;
+    }
+
+    // close others first
+    closeAllPopups();
+
+    // find the real control item
+    const control = document.querySelector(`.control-item[data-feature="${feature}"]`);
+    if (!control) return;
+
+    // save original parent/nextSibling to restore later
+    if (!originalPositions.has(feature)) {
+      originalPositions.set(feature, { parent: control.parentNode, nextSibling: control.nextSibling });
+    }
+
+    // create popup and move the control inside it
+    const popup = document.createElement('div');
+    popup.className = 'feature-popup';
+    popup.dataset.feature = feature;
+  // un-hide the control while it's shown in the popup
+  control.removeAttribute('hidden');
+  popup.appendChild(control);
+
+    // insert after the button
+    btn.parentNode.insertBefore(popup, btn.nextSibling);
+
+    // mark active
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  });
+});
+
+// hide all control items initially (so sliders only appear when opened)
+controlItems.forEach(ci => ci.setAttribute('hidden', ''));
+
 // Damping controls: show/hide per-bob sliders when per-bob selected
 const perBobControls = document.getElementById('perBobControls');
 if (dampingModeSelect && perBobControls) {
@@ -507,9 +614,24 @@ if (dampingModeSelect && perBobControls) {
   updateDampingUI();
 }
 
-// Wire dampingEnabled checkbox to reflect initial state
-if (dampingEnabledCheckbox && !dampingEnabledCheckbox.checked) {
-  // nothing to do - physics checks the checkbox every frame
+// Initialize damping toggle state and hook up events
+if (dampingToggle) {
+  // restore from localStorage if available
+  const saved = localStorage.getItem('pendulum-damping-enabled');
+  if (saved !== null) dampingEnabled = saved === 'true';
+  // reflect in UI
+  dampingToggle.classList.toggle('on', dampingEnabled);
+  dampingToggle.classList.toggle('off', !dampingEnabled);
+  dampingToggle.setAttribute('aria-pressed', dampingEnabled ? 'true' : 'false');
+  dampingToggle.textContent = `Damping: ${dampingEnabled ? 'On' : 'Off'}`;
+  dampingToggle.addEventListener('click', () => {
+    dampingEnabled = !dampingEnabled;
+    dampingToggle.classList.toggle('on', dampingEnabled);
+    dampingToggle.classList.toggle('off', !dampingEnabled);
+    dampingToggle.setAttribute('aria-pressed', dampingEnabled ? 'true' : 'false');
+    dampingToggle.textContent = `Damping: ${dampingEnabled ? 'On' : 'Off'}`;
+    localStorage.setItem('pendulum-damping-enabled', dampingEnabled ? 'true' : 'false');
+  });
 }
 
 // --- Initial pattern state: start with angles/velocities that produce interesting trails ---
